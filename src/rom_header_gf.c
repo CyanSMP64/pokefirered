@@ -341,6 +341,8 @@ struct GFRomHeader
     const u8 * header_BattleScript_MoveUsedIsInLove_tr2;                                        // 0x4d0
     const u8 * header_BattleScript_SapSipper_tr1;                                               // 0x4d4
     const u8 * header_BattleScript_SapSipper_tr2;                                               // 0x4d8
+    const u8 * header_BattleScript_HowlSoundproof_tr;                                           // 0x4dc
+    const u8 * header_BattleScript_HealBellPartnerSoundproof_tr;                                // 0x4e0
 };
 
 // This seems to need to be in the text section for some reason.
@@ -670,4 +672,6 @@ static const struct GFRomHeader sGFRomHeader = {
     .header_BattleScript_MoveUsedIsInLove_tr2 =             BattleScript_MoveUsedIsInLove_tr2,
     .header_BattleScript_SapSipper_tr1 =                    BattleScript_SapSipper_tr1,
     .header_BattleScript_SapSipper_tr2 =                    BattleScript_SapSipper_tr2,
+    .header_BattleScript_HowlSoundproof_tr =                BattleScript_HowlSoundproof_tr,
+    .header_BattleScript_HealBellPartnerSoundproof_tr =     BattleScript_HealBellPartnerSoundproof_tr,
 };

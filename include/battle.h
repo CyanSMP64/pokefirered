@@ -488,6 +488,7 @@ struct BattleStruct
     u8 partyHealIndex;
     bool8 partyHealSapSipper;
     u8 partyHealSavedTarget;
+    u8 howlSavedTarget;
 };
 
 extern struct BattleStruct *gBattleStruct;

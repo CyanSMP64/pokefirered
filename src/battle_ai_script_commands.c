@@ -146,6 +146,7 @@ static void Cmd_is_of_type(void);
 static void Cmd_if_target_is_ally(void);
 static void Cmd_if_flash_fired(void);
 static void Cmd_if_holds_item(void);
+static void Cmd_if_howl_partner_can_benefit(void);
 
 static void RecordLastUsedMoveByTarget(void);
 static void BattleAI_DoAIProcessing(void);
@@ -255,6 +256,7 @@ static const BattleAICmdFunc sBattleAICmdTable[] =
     Cmd_check_ability,                              // 0x60
     Cmd_if_flash_fired,                             // 0x61
     Cmd_if_holds_item,                              // 0x62
+    Cmd_if_howl_partner_can_benefit,                // 0x63
 };
 
 static const u16 sDiscouragedPowerfulMoveEffects[] =
@@ -2252,6 +2254,19 @@ static void Cmd_if_flash_fired(void)
         sAIScriptPtr = T1_READ_PTR(sAIScriptPtr + 2);
     else
         sAIScriptPtr += 6;
+}
+
+static void Cmd_if_howl_partner_can_benefit(void)
+{
+    u8 partner = GetBattlerAtPosition(BATTLE_PARTNER(GetBattlerPosition(gBattlerAttacker)));
+
+    if ((gBattleTypeFlags & BATTLE_TYPE_DOUBLE)
+        && IsBattlerAlive(partner)
+        && gBattleMons[partner].ability != ABILITY_SOUNDPROOF
+        && gBattleMons[partner].statStages[STAT_ATK] < MAX_STAT_STAGE)
+        sAIScriptPtr = T1_READ_PTR(sAIScriptPtr + 1);
+    else
+        sAIScriptPtr += 5;
 }
 
 static void AIStackPushVar(const u8 *var)
