@@ -720,9 +720,9 @@ static const struct WindowTemplate sWindowTemplates_Skills[] =
     },
     [POKESUM_WIN_SKILLS_4 - 3] = {
         .bg = 0,
-        .tilemapLeft = 6,
+        .tilemapLeft = 14,
         .tilemapTop = 12,
-        .width = 14,
+        .width = 8,
         .height = 4,
         .paletteNum = 6,
         .baseBlock = 0x008d
@@ -730,11 +730,11 @@ static const struct WindowTemplate sWindowTemplates_Skills[] =
     [POKESUM_WIN_SKILLS_5 - 3] = {
         .bg = 0,
         .tilemapLeft = 1,
-        .tilemapTop = 16,
+        .tilemapTop = 14,
         .width = 29,
-        .height = 4,
+        .height = 6,
         .paletteNum = 6,
-        .baseBlock = 0x00c5
+        .baseBlock = 0x00ad
     },
     [POKESUM_WIN_SKILLS_6 - 3] = {
         .bg = 0,
@@ -2133,8 +2133,6 @@ static void BufferMonSkills(void)
 
     type = GetAbilityBySpecies(GetMonData(&sMonSummaryScreen->currentMon, MON_DATA_SPECIES), GetMonData(&sMonSummaryScreen->currentMon, MON_DATA_ABILITY_NUM));
     StringCopy(sMonSummaryScreen->summary.abilityNameStrBuf, gAbilityNames[type]);
-    StringCopy(sMonSummaryScreen->summary.abilityDescStrBuf, gAbilityDescriptionPointers[type]);
-
     sMonSummaryScreen->curMonStatusAilment = StatusToAilment(GetMonData(&sMonSummaryScreen->currentMon, MON_DATA_STATUS));
     if (sMonSummaryScreen->curMonStatusAilment == AILMENT_NONE)
         if (CheckPartyPokerus(&sMonSummaryScreen->currentMon, 0))
@@ -2755,14 +2753,98 @@ static void PokeSum_PrintTrainerMemo_Egg(void)
 static void PokeSum_PrintExpPoints_NextLv(void)
 {
     AddTextPrinterParameterized3(sMonSummaryScreen->windowIds[POKESUM_WIN_TRAINER_MEMO], FONT_NORMAL,
-                                 6, 7,
+                                 2, 7,
                                  sLevelNickTextColors[0], TEXT_SKIP_DRAW,
                                  gText_PokeSum_ExpPoints);
 
     AddTextPrinterParameterized3(sMonSummaryScreen->windowIds[POKESUM_WIN_TRAINER_MEMO], FONT_NORMAL,
-                                 6, 20,
+                                 2, 20,
                                  sLevelNickTextColors[0], TEXT_SKIP_DRAW,
                                  gText_PokeSum_NextLv);
+}
+
+#define SUMMARY_TEXT_BUFFER_SIZE 128
+
+static void PokeSum_WrapDescription(const u8 *src, u8 fontId, u32 firstWidth, u32 otherWidth, u32 maxLines)
+{
+    u8 *p;
+    u8 *lastBreak = NULL;
+    u8 *lineStart = gStringVar4;
+    u32 width = 0;
+    u32 lineCount = 1;
+    u32 length = 0;
+
+    while (length < SUMMARY_TEXT_BUFFER_SIZE - 1 && src[length] != EOS)
+    {
+        u32 count = 1;
+        if (src[length] == EXT_CTRL_CODE_BEGIN)
+            count += GetExtCtrlCodeLength(src[length + 1]);
+        if (length + count >= SUMMARY_TEXT_BUFFER_SIZE)
+            break;
+        while (count--)
+        {
+            gStringVar4[length] = src[length];
+            length++;
+        }
+    }
+    gStringVar4[length] = EOS;
+
+    for (p = gStringVar4; *p != EOS; p++)
+    {
+        u32 maxWidth = lineCount == 1 ? firstWidth : otherWidth;
+
+        if (*p == EXT_CTRL_CODE_BEGIN)
+        {
+            p += GetExtCtrlCodeLength(p[1]);
+            continue;
+        }
+        if (*p == CHAR_NEWLINE)
+        {
+            if (lineCount == maxLines)
+            {
+                *p = EOS;
+                break;
+            }
+            lineCount++;
+            lineStart = p + 1;
+            lastBreak = NULL;
+            width = 0;
+            continue;
+        }
+        if (*p == CHAR_SPACE)
+            lastBreak = p;
+        width += GetGlyphWidth(*p, FALSE, fontId);
+        if (*p == CHAR_HYPHEN && width <= maxWidth)
+            lastBreak = p;
+        if (width > maxWidth && (lastBreak != NULL || p > lineStart))
+        {
+            u8 *breakPos = lastBreak != NULL ? lastBreak : p;
+
+            if (*breakPos == CHAR_HYPHEN)
+                breakPos++;
+            if (lineCount == maxLines)
+            {
+                *breakPos = EOS;
+                break;
+            }
+            if (*breakPos != CHAR_SPACE)
+            {
+                if (length == SUMMARY_TEXT_BUFFER_SIZE - 1)
+                {
+                    *breakPos = EOS;
+                    break;
+                }
+                memmove(breakPos + 1, breakPos, StringLength(breakPos) + 1);
+                length++;
+            }
+            *breakPos = CHAR_NEWLINE;
+            lineCount++;
+            lineStart = breakPos + 1;
+            p = breakPos;
+            lastBreak = NULL;
+            width = 0;
+        }
+    }
 }
 
 static void PokeSum_PrintSelectedMoveStats(void)
@@ -2806,11 +2888,15 @@ static void PokeSum_PrintSelectedMoveStats(void)
                              categoryIconIdx, 84, 2);
         }
 
-        AddTextPrinterParameterized4(sMonSummaryScreen->windowIds[POKESUM_WIN_TRAINER_MEMO], FONT_NORMAL,
-                                     7, 42,
-                                     0, 0,
+        if (moveId == MOVE_NONE)
+            return;
+
+        PokeSum_WrapDescription(gMoveDescriptionPointers[moveId - 1], FONT_SMALL_NARROW, 108, 108, 5);
+        AddTextPrinterParameterized4(sMonSummaryScreen->windowIds[POKESUM_WIN_TRAINER_MEMO], FONT_SMALL_NARROW,
+                                     7, 40,
+                                     0, 3,
                                      sLevelNickTextColors[0], TEXT_SKIP_DRAW,
-                                     gMoveDescriptionPointers[moveId - 1]);
+                                     gStringVar4);
     }
 }
 
@@ -2830,18 +2916,26 @@ static void PokeSum_PrintAbilityDataOrMoveTypes(void)
     }
 
     PutWindowTilemap(sMonSummaryScreen->windowIds[5]);
+    if (sMonSummaryScreen->curPageIndex == PSS_PAGE_SKILLS)
+    {
+        PutWindowTilemap(sMonSummaryScreen->windowIds[POKESUM_WIN_RIGHT_PANE]);
+        PutWindowTilemap(sMonSummaryScreen->windowIds[POKESUM_WIN_TRAINER_MEMO]);
+    }
 }
 
 static void PokeSum_PrintAbilityNameAndDesc(void)
 {
+    u16 ability = GetMonAbility(&sMonSummaryScreen->currentMon);
+
     FillWindowPixelBuffer(sMonSummaryScreen->windowIds[5], 0);
 
     AddTextPrinterParameterized3(sMonSummaryScreen->windowIds[5], FONT_NORMAL,
-                                 46, 1, sLevelNickTextColors[0], TEXT_SKIP_DRAW, sMonSummaryScreen->summary.abilityNameStrBuf);
+                                 0, 4, sLevelNickTextColors[0], TEXT_SKIP_DRAW, sMonSummaryScreen->summary.abilityNameStrBuf);
 
-    AddTextPrinterParameterized3(sMonSummaryScreen->windowIds[5], FONT_NORMAL,
-                                 2, 15, sLevelNickTextColors[0], TEXT_SKIP_DRAW,
-                                 sMonSummaryScreen->summary.abilityDescStrBuf);
+    PokeSum_WrapDescription(gAbilityDescriptionPointers[ability], FONT_SMALL, 140, 230, 2);
+    AddTextPrinterParameterized3(sMonSummaryScreen->windowIds[5], FONT_SMALL,
+                                 0, 18, sLevelNickTextColors[0], TEXT_SKIP_DRAW,
+                                 gStringVar4);
 
 }
 
